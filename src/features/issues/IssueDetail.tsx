@@ -1,10 +1,12 @@
+import * as Linking from 'expo-linking';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Card, Chip, HelperText, IconButton, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Card, Chip, HelperText, IconButton, List, Text, TextInput } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useVendors } from '@/features/properties/owner';
 import { pickImage, PrivateImage } from '@/features/tenancies/components';
 
 import { ISSUE_STATUS_LABEL, useComment, useIssue, useSetIssueStatus, type IssueStatus } from './api';
@@ -16,17 +18,21 @@ const LANDLORD_NEXT: Partial<Record<IssueStatus, IssueStatus[]>> = {
 };
 
 export function IssueDetail({ id }: { id: string }) {
-  const { profile } = useAuth();
+  const { profile, activeRole } = useAuth();
   const { data, error } = useIssue(id);
   const comment = useComment(profile!.id);
   const setStatus = useSetIssueStatus();
   const [text, setText] = useState('');
+  const isLandlordView = activeRole === 'landlord';
+  const { data: allVendors = [] } = useVendors(isLandlordView);
 
   if (error) return <Text style={styles.loader}>{error.message}</Text>;
   if (!data) return <ActivityIndicator style={styles.loader} />;
   const { issue, events } = data;
-  const isLandlord = issue.tenancies?.properties?.landlord_id === profile!.id;
+  // owner or co-manager (the server checks the actual right)
+  const isLandlord = isLandlordView;
   const next = isLandlord ? (LANDLORD_NEXT[issue.status] ?? []) : [];
+  const vendors = allVendors.filter((v) => v.category === issue.category);
 
   async function addPhoto() {
     const uri = await pickImage();
@@ -78,6 +84,20 @@ export function IssueDetail({ id }: { id: string }) {
             Still a problem
           </Button>
         </View>
+      )}
+      {isLandlord && vendors.length > 0 && !['resolved', 'closed'].includes(issue.status) && (
+        <Card mode="outlined">
+          <Card.Title title="Your vendors for this" />
+          {vendors.map((v) => (
+            <List.Item
+              key={v.id}
+              title={v.name}
+              description={v.phone}
+              left={(p) => <List.Icon {...p} icon="phone-outline" />}
+              onPress={() => Linking.openURL(`tel:${v.phone}`)}
+            />
+          ))}
+        </Card>
       )}
       <HelperText type="error" visible={!!(setStatus.error || comment.error)}>
         {setStatus.error?.message || comment.error?.message}

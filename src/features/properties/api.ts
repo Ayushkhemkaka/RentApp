@@ -15,13 +15,12 @@ export function useProperties(landlordId: string | undefined) {
     queryKey: ['properties', landlordId],
     enabled: !!landlordId,
     queryFn: async () => {
+      // owned + co-managed properties
       const { data, error } = await supabase
-        .from('properties')
-        .select('*, property_photos(id, storage_path, sort_order)')
-        .eq('landlord_id', landlordId!)
-        .order('created_at', { ascending: false });
+        .rpc('my_properties')
+        .select('*, property_photos(id, storage_path, sort_order)');
       if (error) throw error;
-      return data as Property[];
+      return data as unknown as Property[];
     },
   });
 }

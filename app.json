@@ -46,7 +46,9 @@
           "locationWhenInUsePermission": "Allow Rent Tracker to pin property locations and find places near you."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

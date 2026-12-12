@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { currentTerms, STATUS_LABEL, useRpc, useTenancy } from '@/features/tenancies/api';
 import { LedgerList, TermsSummary, today } from '@/features/tenancies/components';
 import { SettlementCard } from '@/features/tenancies/SettlementCard';
+import { RatingCard, shareReceipt, TenancyTools } from '@/features/tenancies/TenancyTools';
 import { monthly } from '@/lib/analytics';
 import { allocate, balance } from '@/lib/ledger';
 import { formatINR } from '@/lib/money';
@@ -154,7 +155,11 @@ export default function TenantRental() {
           </View>
         </List.Accordion>
       )}
-      {(live || t.status === 'closed') && <LedgerList charges={t.charges} payments={t.payments} />}
+      <TenancyTools t={t} base="/rental" />
+      <RatingCard t={t} />
+      {(live || t.status === 'closed') && (
+        <LedgerList charges={t.charges} payments={t.payments} onPaymentPress={(p) => shareReceipt(t, p)} />
+      )}
     </Screen>
   );
 }

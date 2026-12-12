@@ -83,7 +83,20 @@ export type Tenancy = {
   start_date: string | null;
   end_date: string | null;
   terms_version: number;
-  properties: { id: string; title: string; locality: string; city: string; landlord_id: string; landlord: Party | null };
+  properties: {
+    id: string;
+    title: string;
+    address: string;
+    locality: string;
+    city: string;
+    state: string;
+    type: string;
+    category: string;
+    area: number | null;
+    area_unit: string;
+    landlord_id: string;
+    landlord: Party | null;
+  };
   tenant: Party | null;
   tenancy_terms: Terms[];
   charges: ChargeRow[];
@@ -103,7 +116,8 @@ export type Tenancy = {
 
 const PARTY = 'id, name, phone, email, upi_vpa, kyc_status, masked_id';
 const TENANCY_SELECT = `*,
-  properties(id, title, locality, city, landlord_id, landlord:profiles!properties_landlord_id_fkey(${PARTY})),
+  properties(id, title, address, locality, city, state, type, category, area, area_unit, landlord_id,
+    landlord:profiles!properties_landlord_id_fkey(${PARTY})),
   tenant:profiles!tenancies_tenant_id_fkey(${PARTY}),
   tenancy_terms(*), charges(*), payments(*), move_out_notices(*), settlements(*)`;
 
@@ -201,9 +215,8 @@ export async function uploadPrivate(bucket: string, folder: string, uri: string)
   const ext = uri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
   const path = `${folder}/${randomUUID()}.${ext}`;
   const body = await (await fetch(uri)).arrayBuffer();
-  const { error } = await supabase.storage
-    .from(bucket)
-    .upload(path, body, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg' });
+  const types: Record<string, string> = { png: 'image/png', pdf: 'application/pdf', webp: 'image/webp', heic: 'image/heic' };
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: types[ext] ?? 'image/jpeg' });
   if (error) throw error;
   return path;
 }

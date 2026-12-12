@@ -4,7 +4,9 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Divider, HelperText, List, Text, TextInput } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { photoUrl, useProperty } from '@/features/properties/api';
+import { ManagersSection } from '@/features/properties/owner';
 import { StatusChip } from '@/features/properties/StatusChip';
 import { STATUS_LABEL, usePropertyTenancies, useRpc } from '@/features/tenancies/api';
 import { formatINR } from '@/lib/money';
@@ -14,6 +16,7 @@ const FURNISHING = { unfurnished: 'Unfurnished', semi: 'Semi-furnished', full: '
 
 export default function PropertyDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { profile } = useAuth();
   const { data: p, error } = useProperty(id);
   const { data: tenancies = [] } = usePropertyTenancies(id);
   const invite = useRpc<{ p_property: string; p_contact: string }>('invite_tenant');
@@ -22,6 +25,7 @@ export default function PropertyDetail() {
   if (error) return <Text style={styles.msg}>{error.message}</Text>;
   if (!p) return <ActivityIndicator style={styles.msg} />;
 
+  const isOwner = p.landlord_id === profile?.id;
   const photos = [...(p.property_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order);
 
   return (
@@ -29,7 +33,8 @@ export default function PropertyDetail() {
       <Stack.Screen
         options={{
           title: p.title,
-          headerRight: () => (
+          headerRight: () =>
+            isOwner && (
             <Button compact onPress={() => router.push(`/properties/${p.id}/edit`)}>
               Edit
             </Button>
@@ -79,6 +84,15 @@ export default function PropertyDetail() {
         />
       </List.Section>
       {p.description ? <Text variant="bodyMedium">{p.description}</Text> : null}
+      {isOwner && (
+        <List.Item
+          title="Expenses"
+          description="Repairs, tax, society fees: for net income and ITR"
+          left={(props) => <List.Icon {...props} icon="receipt-text-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => router.push(`/properties/${p.id}/expenses`)}
+        />
+      )}
       <Divider />
       <Text variant="titleMedium">Tenancies</Text>
       {tenancies.length === 0 && <Text variant="bodyMedium">No tenant yet.</Text>}
@@ -118,6 +132,12 @@ export default function PropertyDetail() {
           >
             Send invite
           </Button>
+        </>
+      )}
+      {isOwner && (
+        <>
+          <Divider />
+          <ManagersSection propertyId={p.id} />
         </>
       )}
     </Screen>

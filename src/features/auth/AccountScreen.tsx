@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Button, Divider, HelperText, List, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 
@@ -5,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { supabase } from '@/lib/supabase';
 import type { Role } from '@/lib/types';
 
+import { Inbox } from '../notifications/Inbox';
 import { useAuth } from './AuthProvider';
 
 const KYC_LABEL = { none: 'Not verified', pending: 'Verification pending', verified: 'Verified', rejected: 'Rejected' };
@@ -77,6 +79,17 @@ export function AccountScreen() {
         left={(p) => <List.Icon {...p} icon="shield-account-outline" />}
       />
       <List.Item title="Email" description={profile.email} left={(p) => <List.Icon {...p} icon="email-outline" />} />
+      {activeRole === 'landlord' && (
+        <List.Item
+          title="Vendors"
+          description="Plumbers, electricians and more"
+          left={(p) => <List.Icon {...p} icon="account-hard-hat-outline" />}
+          onPress={() => router.push('/properties/vendors')}
+        />
+      )}
+      <Divider />
+      <Text variant="titleMedium">Notifications</Text>
+      <Inbox />
       <Divider />
       {roles.length > 1 ? (
         <>

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, List, Text } from 'react-native-paper';
 
@@ -7,6 +8,8 @@ import { Screen } from '@/components/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useIssues } from '@/features/issues/api';
 import { useProperties } from '@/features/properties/api';
+import { financialYear, useExpenses } from '@/features/properties/owner';
+import { esc, htmlToPdf, PDF_STYLE, sharePdf } from '@/lib/pdf';
 import { useMyTenancies } from '@/features/tenancies/api';
 import { today } from '@/features/tenancies/components';
 import { monthly } from '@/lib/analytics';
@@ -19,6 +22,32 @@ export default function Dashboard() {
   const { data: properties = [] } = useProperties(profile?.id);
   const { data: tenancies = [] } = useMyTenancies('landlord', profile?.id);
   const { data: issues = [] } = useIssues();
+  const { data: expenses = [] } = useExpenses();
+  const [exporting, setExporting] = useState(false);
+
+  async function exportReport() {
+    setExporting(true);
+    try {
+      const rows = properties.map((p) => {
+        const got = tenancies
+          .filter((t) => t.property_id === p.id)
+          .flatMap((t) => t.payments)
+          .filter((x) => x.status === 'confirmed' && financialYear(x.paid_on) === fy)
+          .reduce((s, x) => s + x.amount, 0);
+        const spent = expenses.filter((e) => e.property_id === p.id && financialYear(e.spent_on) === fy).reduce((s, e) => s + e.amount, 0);
+        return `<tr><td>${esc(p.title)}</td><td>${esc(propertyTypeLabel(p.type))}</td><td class="right">${formatINR(got)}</td><td class="right">${formatINR(spent)}</td><td class="right">${formatINR(got - spent)}</td></tr>`;
+      });
+      const html = `<html><head><meta charset="utf-8"/><style>${PDF_STYLE}</style></head><body>
+        <h1>Rental income report</h1><p class="muted" style="text-align:center">${esc(profile?.name)} · ${fy}</p>
+        <table><tr><th>Property</th><th>Type</th><th>Received</th><th>Expenses</th><th>Net</th></tr>${rows.join('')}
+        <tr><th colspan="2">Total</th><th class="right">${formatINR(fyIncome)}</th><th class="right">${formatINR(fyExpenses)}</th><th class="right">${formatINR(fyIncome - fyExpenses)}</th></tr></table>
+        <p class="muted">For your ITR (income from house property). Check with your tax adviser; standard deduction and municipal taxes are not applied here.</p>
+      </body></html>`;
+      await sharePdf(await htmlToPdf(html), 'Income report');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const occupied = properties.filter((p) => p.status !== 'vacant').length;
   const occupancy = properties.length ? Math.round((occupied / properties.length) * 100) : 0;
@@ -40,7 +69,12 @@ export default function Dashboard() {
     .filter((x) => x.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 
-  const openIssues = issues.filter((i) => !['resolved', 'closed'].includes(i.status));
+  // net income for the current Indian financial year (Apr–Mar)
+  const fy = financialYear(d);
+  const fyIncome = allPayments.filter((p) => p.status === 'confirmed' && financialYear(p.paid_on) === fy).reduce((s, p) => s + p.amount, 0);
+  const fyExpenses = expenses.filter((e) => financialYear(e.spent_on) === fy).reduce((s, e) => s + e.amount, 0);
+
+  const openIssues =issues.filter((i) => !['resolved', 'closed'].includes(i.status));
   const resolved = issues.filter((i) => i.resolved_at);
   const avgDays = resolved.length
     ? resolved.reduce((s, i) => s + (Date.parse(i.resolved_at!) - Date.parse(i.created_at)), 0) / resolved.length / 86_400_000
@@ -72,6 +106,31 @@ export default function Dashboard() {
           sub={avgDays != null ? `avg fix ${avgDays.toFixed(1)} days` : 'none resolved yet'}
         />
       </View>
+
+      <Card mode="outlined">
+        <Card.Title title={`Net income ${fy}`} subtitle="Rent received minus expenses you logged" />
+        <Card.Content style={styles.gap}>
+          <View style={styles.line}>
+            <Text>Received</Text>
+            <Text>{formatINR(fyIncome)}</Text>
+          </View>
+          <View style={styles.line}>
+            <Text>Expenses</Text>
+            <Text>− {formatINR(fyExpenses)}</Text>
+          </View>
+          <View style={styles.line}>
+            <Text variant="titleMedium">Net</Text>
+            <Text variant="titleMedium" style={styles.value}>
+              {formatINR(fyIncome - fyExpenses)}
+            </Text>
+          </View>
+        </Card.Content>
+        <Card.Actions>
+          <Button onPress={exportReport} loading={exporting}>
+            Export income report (PDF)
+          </Button>
+        </Card.Actions>
+      </Card>
 
       {properties.length === 0 ? (
         <Card mode="outlined">
@@ -145,4 +204,5 @@ const styles = StyleSheet.create({
   value: { fontWeight: '700', marginTop: 4 },
   gap: { gap: 4 },
   overdue: { color: '#8A2A17', alignSelf: 'center' },
+  line: { flexDirection: 'row', justifyContent: 'space-between' },
 });

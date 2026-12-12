@@ -11,6 +11,7 @@ import {
   useTenancy,
 } from '@/features/tenancies/api';
 import { LedgerList, PrivateImage, TermsSummary } from '@/features/tenancies/components';
+import { RatingCard, shareReceipt, TenancyTools } from '@/features/tenancies/TenancyTools';
 import { balance } from '@/lib/ledger';
 import { formatINR } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
@@ -183,7 +184,11 @@ export default function LandlordTenancy() {
         </>
       )}
 
-      {(live || t.status === 'closed') && <LedgerList charges={t.charges} payments={t.payments} />}
+      {t.tenant_id && <TenancyTools t={t} base="/properties/tenancy" />}
+      <RatingCard t={t} />
+      {(live || t.status === 'closed') && (
+        <LedgerList charges={t.charges} payments={t.payments} onPaymentPress={(p) => shareReceipt(t, p)} />
+      )}
     </Screen>
   );
 }

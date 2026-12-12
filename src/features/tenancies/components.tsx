@@ -31,7 +31,16 @@ export function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function LedgerList({ charges, payments }: { charges: ChargeRow[]; payments: PaymentRow[] }) {
+export function LedgerList({
+  charges,
+  payments,
+  onPaymentPress,
+}: {
+  charges: ChargeRow[];
+  payments: PaymentRow[];
+  /** e.g. share a receipt; called only for confirmed payments */
+  onPaymentPress?: (p: PaymentRow) => void;
+}) {
   const rows = allocate(charges, payments, today()).reverse();
   const sortedPayments = [...payments].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
@@ -57,7 +66,8 @@ export function LedgerList({ charges, payments }: { charges: ChargeRow[]; paymen
         <List.Item
           key={p.id}
           title={`${p.method.toUpperCase()}${p.reference ? ` · ${p.reference}` : ''}`}
-          description={`${p.paid_on}${p.note ? ` · ${p.note}` : ''}`}
+          description={`${p.paid_on}${p.note ? ` · ${p.note}` : ''}${onPaymentPress && p.status === 'confirmed' ? ' · tap for receipt' : ''}`}
+          onPress={onPaymentPress && p.status === 'confirmed' ? () => onPaymentPress(p) : undefined}
           right={() => (
             <View style={styles.right}>
               <Text variant="titleSmall">{formatINR(p.amount)}</Text>

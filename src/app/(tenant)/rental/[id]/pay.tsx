@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { ActivityIndicator, Button, Divider, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
@@ -54,6 +55,22 @@ function PayForm({ tenancy: t }: { tenancy: NonNullable<ReturnType<typeof useTen
     },
   });
 
+  // Razorpay payment link; the webhook confirms it, no landlord review needed.
+  const online = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('razorpay-link', { body: { tenancy_id: t.id, amount: paise } });
+      if (error) {
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        throw new Error(body?.error ?? 'Online payment is not available right now. Use UPI or upload proof.');
+      }
+      await WebBrowser.openBrowserAsync(data.url);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['tenancy', t.id] });
+      qc.invalidateQueries({ queryKey: ['my-tenancies'] });
+    },
+  });
+
   async function openUpi() {
     if (!landlord?.upi_vpa || !paise) return;
     const url = upiPayLink({ vpa: landlord.upi_vpa, payeeName: landlord.name, amount: paise, note: `Rent ${t.properties.title}` });
@@ -93,8 +110,11 @@ function PayForm({ tenancy: t }: { tenancy: NonNullable<ReturnType<typeof useTen
       ) : (
         <Text variant="bodySmall">Your landlord has not added a UPI ID yet. Pay them directly, then record it here.</Text>
       )}
+      <Button mode="outlined" icon="credit-card-outline" onPress={() => online.mutate()} loading={online.isPending} disabled={!paise || online.isPending}>
+        Pay online (card / UPI / netbanking)
+      </Button>
       <Divider />
-      <Text variant="titleSmall">How did you pay?</Text>
+      <Text variant="titleSmall">Already paid? How did you pay?</Text>
       <SegmentedButtons
         value={method}
         onValueChange={(v) => setMethod(v as typeof method)}
@@ -109,8 +129,8 @@ function PayForm({ tenancy: t }: { tenancy: NonNullable<ReturnType<typeof useTen
         {shot ? 'Change screenshot' : 'Attach payment screenshot'}
       </Button>
       {shot && <Image source={{ uri: shot }} style={styles.preview} resizeMode="contain" />}
-      <HelperText type="error" visible={!!(err || submit.error)}>
-        {err || submit.error?.message}
+      <HelperText type="error" visible={!!(err || submit.error || online.error)}>
+        {err || submit.error?.message || online.error?.message}
       </HelperText>
     </Screen>
   );

@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
 import { useRpc } from '@/features/tenancies/api';
 import { today } from '@/features/tenancies/components';
 import { rupeesToPaise } from '@/lib/money';
+import { enqueue, isNetworkError } from '@/lib/offlineQueue';
 import { supabase } from '@/lib/supabase';
 
 const CHARGE_TYPES = [
@@ -61,10 +63,18 @@ export default function AddEntry() {
     const paise = computed ?? rupeesToPaise(amount);
     if (!paise || !Number.isFinite(paise) || paise <= 0) return setErr('Enter a valid amount.');
     if (mode === 'payment') {
-      recordPayment.mutate(
-        { p_tenancy: id, p_amount: paise, p_method: method, p_reference: note.trim() || null, p_client_id: clientId },
-        { onSuccess: () => router.back() },
-      );
+      const args = { p_tenancy: id, p_amount: paise, p_method: method, p_reference: note.trim() || null, p_client_id: clientId };
+      recordPayment.mutate(args, {
+        onSuccess: () => router.back(),
+        onError: (e) => {
+          // offline: keep it on the phone and sync when back online
+          if (isNetworkError(e)) {
+            enqueue({ kind: 'landlord_payment', args, queuedAt: new Date().toISOString() });
+            Alert.alert('Saved offline', 'No connection. The payment will sync automatically when you are back online.');
+            router.back();
+          }
+        },
+      });
     } else {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return setErr('Due date format is YYYY-MM-DD.');
       const label = CHARGE_TYPES.find(([v]) => v === type)?.[1] ?? type;
