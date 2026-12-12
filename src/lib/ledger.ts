@@ -16,7 +16,7 @@ export type Payment = {
 
 export type ChargeStatus = 'paid' | 'partial' | 'pending' | 'overdue';
 
-export type AllocatedCharge = Charge & {
+export type AllocatedCharge<T extends Charge = Charge> = T & {
   paid: Paise;
   outstanding: Paise;
   status: ChargeStatus;
@@ -33,7 +33,7 @@ export function balance(charges: Charge[], payments: Payment[]): Paise {
 }
 
 /** Allocate confirmed payments to the oldest charges first (FIFO). */
-export function allocate(charges: Charge[], payments: Payment[], today: string): AllocatedCharge[] {
+export function allocate<T extends Charge>(charges: T[], payments: Payment[], today: string): AllocatedCharge<T>[] {
   let pool = confirmedTotal(payments);
   const ordered = [...charges].sort(
     (a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id),

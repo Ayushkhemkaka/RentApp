@@ -36,7 +36,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Rent Tracker to attach photos of your property, payment proofs and issues."
+          "photosPermission": "Allow Rent Tracker to attach photos of your property, payment proofs and issues.",
+          "cameraPermission": "Allow Rent Tracker to take a selfie for identity verification and photos of issues."
         }
       ],
       [

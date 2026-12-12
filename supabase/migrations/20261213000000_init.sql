@@ -192,8 +192,10 @@ create policy "counterparty profile" on profiles for select using (
 );
 create policy "update own profile" on profiles for update using (id = auth.uid())
   with check (id = auth.uid());
--- KYC fields are only written by trusted server code
-revoke update (kyc_status, kyc_method, masked_id, verified_at) on profiles from authenticated;
+-- KYC fields are only written by trusted server code (security definer RPCs):
+-- users may update only these columns of their own row.
+revoke update on profiles from anon, authenticated;
+grant update (name, phone, roles, upi_vpa) on profiles to authenticated;
 
 create policy "landlord manages properties" on properties for all
   using (landlord_id = auth.uid()) with check (landlord_id = auth.uid());

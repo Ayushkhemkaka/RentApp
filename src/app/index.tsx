@@ -7,5 +7,5 @@ export default function Index() {
   const { session, profile, activeRole } = useAuth();
   if (!session) return <Redirect href="/login" />;
   if (!profile?.roles.length) return <Redirect href="/role" />;
-  return <Redirect href={activeRole === 'tenant' ? '/home' : '/dashboard'} />;
+  return <Redirect href={activeRole === 'tenant' ? '/rental' : '/dashboard'} />;
 }

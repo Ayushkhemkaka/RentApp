@@ -1,10 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, Image, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Divider, List, Text } from 'react-native-paper';
+import { useState } from 'react';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Divider, HelperText, List, Text, TextInput } from 'react-native-paper';
 
 import { Screen } from '@/components/Screen';
 import { photoUrl, useProperty } from '@/features/properties/api';
 import { StatusChip } from '@/features/properties/StatusChip';
+import { STATUS_LABEL, usePropertyTenancies, useRpc } from '@/features/tenancies/api';
 import { formatINR } from '@/lib/money';
 import { propertyTypeLabel } from '@/lib/types';
 
@@ -13,6 +15,9 @@ const FURNISHING = { unfurnished: 'Unfurnished', semi: 'Semi-furnished', full: '
 export default function PropertyDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: p, error } = useProperty(id);
+  const { data: tenancies = [] } = usePropertyTenancies(id);
+  const invite = useRpc<{ p_property: string; p_contact: string }>('invite_tenant');
+  const [contact, setContact] = useState('');
 
   if (error) return <Text style={styles.msg}>{error.message}</Text>;
   if (!p) return <ActivityIndicator style={styles.msg} />;
@@ -75,14 +80,45 @@ export default function PropertyDetail() {
       </List.Section>
       {p.description ? <Text variant="bodyMedium">{p.description}</Text> : null}
       <Divider />
-      {p.status === 'vacant' && (
-        <Button
-          mode="contained"
-          icon="account-plus-outline"
-          onPress={() => Alert.alert('Coming next', 'Tenant invites and KYC are the next build step.')}
-        >
-          Invite a tenant
-        </Button>
+      <Text variant="titleMedium">Tenancies</Text>
+      {tenancies.length === 0 && <Text variant="bodyMedium">No tenant yet.</Text>}
+      {tenancies.map((t) => (
+        <List.Item
+          key={t.id}
+          title={t.tenant?.name || t.invite_contact}
+          description={`${STATUS_LABEL[t.status]}${t.start_date ? ` · from ${t.start_date}` : ''}${t.end_date ? ` to ${t.end_date}` : ''}`}
+          left={(props) => <List.Icon {...props} icon="account-key-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => router.push(`/properties/tenancy/${t.id}`)}
+        />
+      ))}
+      {p.status === 'vacant' && !tenancies.some((t) => t.status !== 'closed') && (
+        <>
+          <Text variant="bodyMedium">
+            Invite a tenant by the email or phone they will sign up with. Verified tenants skip the identity check.
+          </Text>
+          <TextInput
+            label="Tenant email or phone"
+            mode="outlined"
+            value={contact}
+            onChangeText={setContact}
+            autoCapitalize="none"
+          />
+          <HelperText type="error" visible={invite.isError}>
+            {invite.error?.message}
+          </HelperText>
+          <Button
+            mode="contained"
+            icon="account-plus-outline"
+            loading={invite.isPending}
+            disabled={invite.isPending || contact.trim().length < 5}
+            onPress={() =>
+              invite.mutate({ p_property: p.id, p_contact: contact.trim() }, { onSuccess: () => setContact('') })
+            }
+          >
+            Send invite
+          </Button>
+        </>
       )}
     </Screen>
   );
