@@ -42,10 +42,7 @@ export function AccountScreen() {
   }
 
   async function addRole(r: Role) {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ roles: [...roles, r] })
-      .eq('id', profile!.id);
+    const { error } = await supabase.from('user_roles').insert({ user_id: profile!.id, role: r });
     if (error) setMsg({ type: 'error', text: error.message });
     else await refreshProfile();
   }

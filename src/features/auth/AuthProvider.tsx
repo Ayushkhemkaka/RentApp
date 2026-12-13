@@ -35,7 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ['profile', userId],
     enabled: !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).maybeSingle();
+      // roles, email and kyc_status are computed fields (derived, not stored)
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*, roles, email, kyc_status, masked_id')
+        .eq('id', userId!)
+        .maybeSingle();
       if (error) throw error;
       return (data as Profile | null) ?? null;
     },

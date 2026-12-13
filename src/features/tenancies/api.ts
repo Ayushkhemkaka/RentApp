@@ -115,11 +115,14 @@ export type Tenancy = {
 };
 
 const PARTY = 'id, name, phone, email, upi_vpa, kyc_status, masked_id';
-const TENANCY_SELECT = `*,
+// Computed fields (terms_version, electricity_rule, notice_short_by_days, refund, ...) are derived
+// in the database and must be named explicitly; `*` returns stored columns only.
+const TENANCY_SELECT = `*, terms_version,
   properties(id, title, address, locality, city, state, type, category, area, area_unit, landlord_id,
     landlord:profiles!properties_landlord_id_fkey(${PARTY})),
   tenant:profiles!tenancies_tenant_id_fkey(${PARTY}),
-  tenancy_terms(*), charges(*), payments(*), move_out_notices(*), settlements(*)`;
+  tenancy_terms(*, electricity_rule, water_rule, custom_clauses), charges(*), payments(*),
+  move_out_notices(*, notice_short_by_days), settlements(*, notice_shortfall, refund)`;
 
 export function currentTerms(t: Tenancy): Terms | undefined {
   return t.tenancy_terms.find((x) => x.version === t.terms_version);

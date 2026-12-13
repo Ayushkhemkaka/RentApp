@@ -57,7 +57,7 @@ export function useIssues() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('issues')
-        .select('*, tenancies(properties(title, landlord_id))')
+        .select('*, resolved_at, tenancies(properties(title, landlord_id))')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data as unknown as Issue[];
@@ -71,7 +71,7 @@ export function useIssue(id: string | undefined) {
     enabled: !!id,
     queryFn: async () => {
       const [issue, events] = await Promise.all([
-        supabase.from('issues').select('*, tenancies(properties(title, landlord_id))').eq('id', id!).single(),
+        supabase.from('issues').select('*, resolved_at, tenancies(properties(title, landlord_id))').eq('id', id!).single(),
         supabase
           .from('issue_events')
           .select('*, author:profiles!issue_events_author_id_fkey(name)')

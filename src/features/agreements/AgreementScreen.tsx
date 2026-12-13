@@ -45,7 +45,8 @@ export function AgreementScreen({ tenancyId }: { tenancyId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('agreements')
-        .select('*')
+        // status, witnesses, terms_version and tenancy_id are computed fields
+        .select('*, status, witnesses, terms_version, tenancy_id')
         .eq('tenancy_id', tenancyId)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -88,15 +89,14 @@ function CreateForm({ t, onCreated }: { t: Tenancy; onCreated: () => void }) {
       const uri = await htmlToPdf(html);
       const sha256 = await sha256OfFile(uri);
       const path = await uploadPrivate('agreements', t.id, uri);
-      const { error } = await supabase.from('agreements').insert({
-        tenancy_id: t.id,
-        terms_version: t.terms_version,
-        template_version: TEMPLATE_VERSION,
-        pdf_path: path,
-        sha256,
-        starts_on: start,
-        ends_on: endsOn,
-        witnesses: w,
+      const { error } = await supabase.rpc('create_agreement', {
+        p_tenancy: t.id,
+        p_template: TEMPLATE_VERSION,
+        p_pdf: path,
+        p_sha256: sha256,
+        p_starts: start,
+        p_ends: endsOn,
+        p_witnesses: w,
       });
       if (error) throw error;
       await supabase.from('documents').insert({ tenancy_id: t.id, kind: 'agreement', title: `Agreement v${t.terms_version}`, storage_path: path });

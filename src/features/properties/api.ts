@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import type { Property } from '@/lib/types';
 
 const PHOTO_BUCKET = 'property-photos';
+// category, status, lat and lng are computed fields (derived from type, tenancies and location)
+const PROPERTY_SELECT = '*, category, status, lat, lng, property_photos(id, storage_path, sort_order)';
 
 export function photoUrl(path: string): string {
   return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
@@ -18,7 +20,7 @@ export function useProperties(landlordId: string | undefined) {
       // owned + co-managed properties
       const { data, error } = await supabase
         .rpc('my_properties')
-        .select('*, property_photos(id, storage_path, sort_order)');
+        .select(PROPERTY_SELECT);
       if (error) throw error;
       return data as unknown as Property[];
     },
@@ -32,7 +34,7 @@ export function useProperty(id: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('properties')
-        .select('*, property_photos(id, storage_path, sort_order)')
+        .select(PROPERTY_SELECT)
         .eq('id', id!)
         .single();
       if (error) throw error;
@@ -62,7 +64,8 @@ async function uploadPhotos(landlordId: string, propertyId: string, uris: string
 }
 
 function toRow(input: PropertyInput) {
-  const { coords, ...rest } = input;
+  // category is derived from the type in the database, so it is not written
+  const { coords, category: _category, ...rest } = input;
   return { ...rest, location: coords ? `SRID=4326;POINT(${coords.lng} ${coords.lat})` : null };
 }
 

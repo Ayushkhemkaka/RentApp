@@ -23,7 +23,9 @@ export default function ChooseRole() {
   async function save() {
     if (!session) return;
     setBusy(true);
-    const { error: e } = await supabase.from('profiles').update({ roles: picked }).eq('id', session.user.id);
+    const { error: e } = await supabase
+      .from('user_roles')
+      .upsert(picked.map((role) => ({ user_id: session.user.id, role })), { ignoreDuplicates: true });
     if (e) setError(e.message);
     else await refreshProfile();
     setBusy(false);
